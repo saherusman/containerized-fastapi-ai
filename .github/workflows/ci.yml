@@ -1,0 +1,87 @@
+name: Test, Scan and Publish
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+    tags: ["v*"]
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Create CI environment
+        run: |
+          mkdir -p secrets
+          printf '%s' '${{ secrets.CI_DB_PASSWORD }}' > secrets/db_password
+          chmod 444 secrets/db_password
+          cat > .env <<'ENV'
+          DB_HOST=db
+          DB_PORT=5432
+          DB_NAME=database
+          DB_USER=appuser
+          DB_PASSWORD_FILE=secrets/db_password
+          QDRANT_URL=http://qdrant:6333
+          EMBEDDING_MODEL=BAAI/bge-small-en-v1.5
+          ENV
+
+      - name: Run tests
+        run: docker compose run --build --rm test
+
+  publish:
+    needs: test
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build image
+        run: |
+          IMAGE="ghcr.io/${GITHUB_REPOSITORY,,}"
+          docker build --target runtime -t "$IMAGE:${GITHUB_SHA}" .
+
+      - name: Scan image with Trivy
+        uses: aquasecurity/trivy-action@master
+        with:
+          image-ref: ghcr.io/${{ github.repository }}:${{ github.sha }}
+          format: table
+          severity: CRITICAL
+          exit-code: '1'
+
+      - name: Publish version tags
+        run: |
+          IMAGE="ghcr.io/${GITHUB_REPOSITORY,,}"
+          VERSION="${GITHUB_REF_NAME#v}"
+          MAJOR="${VERSION%%.*}"
+          MINOR="${VERSION%.*}"
+
+          docker tag "$IMAGE:${GITHUB_SHA}" "$IMAGE:$VERSION"
+          docker tag "$IMAGE:${GITHUB_SHA}" "$IMAGE:$MAJOR"
+          docker tag "$IMAGE:${GITHUB_SHA}" "$IMAGE:$MINOR"
+          docker tag "$IMAGE:${GITHUB_SHA}" "$IMAGE:latest"
+
+          docker push "$IMAGE:$VERSION"
+          docker push "$IMAGE:$MAJOR"
+          docker push "$IMAGE:$MINOR"
+          docker push "$IMAGE:latest"
