@@ -44,15 +44,14 @@ jobs:
           ENVEOF
 
       - name: Run tests
+        run: docker compose run --build --rm test
+
+      - name: Show database logs on failure
+        if: failure()
         run: |
-          docker compose up -d db qdrant
-
-          docker compose ps
-
+          docker compose ps -a
           docker compose logs db
-
-          docker compose run --build --rm test
-        if: always()
+          docker compose logs qdrant
 
   publish:
     needs: test
