@@ -36,7 +36,7 @@ jobs:
           cat > .env <<'ENVEOF'
           DB_HOST=db
           DB_PORT=5432
-          DB_NAME=${{ vars.DB_NAME }}
+          DB_NAME=database
           DB_USER=appuser
           DB_PASSWORD_FILE=secrets/db_password
           QDRANT_URL=${{ vars.QDRANT_URL }}
