@@ -34,7 +34,7 @@ jobs:
           chmod 444 secrets/db_password
 
           cat > .env <<'ENVEOF'
-          DB_HOST=${{ vars.DB_HOST }}
+          DB_HOST=db
           DB_PORT=5432
           DB_NAME=${{ vars.DB_NAME }}
           DB_USER=${{ vars.DB_USER }}
