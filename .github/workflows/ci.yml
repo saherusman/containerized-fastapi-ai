@@ -44,7 +44,15 @@ jobs:
           ENVEOF
 
       - name: Run tests
-        run: docker compose run --build --rm test
+        run: |
+          docker compose up -d db qdrant
+
+          docker compose ps
+
+          docker compose logs db
+
+          docker compose run --build --rm test
+        if: always()
 
   publish:
     needs: test
